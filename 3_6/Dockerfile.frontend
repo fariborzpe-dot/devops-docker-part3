@@ -1,0 +1,26 @@
+# Exercise 3.6: same Ubuntu base, but fewer layers and no leftovers.
+# One RUN installs Node, builds the app, and then removes what serving does not need
+# (source files, node_modules, apt and npm caches, curl/xz).
+FROM ubuntu:24.04
+
+ARG NODE_VERSION=16.20.2
+WORKDIR /usr/src/app
+COPY code/example-frontend .
+# The browser calls the backend directly at host port 8080 (as in exercise 1.14);
+# REACT_APP_* is baked in at build time, so it is set before npm run build.
+ENV REACT_APP_BACKEND_URL=http://localhost:8080
+
+RUN apt-get update && apt-get install -y curl ca-certificates xz-utils \
+    && ARCH=$(dpkg --print-architecture | sed 's/amd64/x64/') \
+    && curl -fsSL https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${ARCH}.tar.xz \
+       | tar -xJ -C /usr/local --strip-components=1 \
+    && npm install && npm run build && npm install -g serve \
+    && rm -rf node_modules src public \
+    && npm cache clean --force \
+    && apt-get purge -y curl xz-utils && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m appuser && chown -R appuser:appuser /usr/src/app
+
+USER appuser
+EXPOSE 5000
+CMD ["serve", "-s", "-l", "5000", "build"]

@@ -1,0 +1,17 @@
+# Exercise 3.9: multi-stage backend with a "FROM scratch" final image.
+FROM golang:1.24-alpine AS build-stage
+WORKDIR /usr/src/app
+COPY code/example-backend .
+# CGO_ENABLED=0 makes a fully static binary: scratch has no C library to link against.
+RUN CGO_ENABLED=0 go build -o server
+
+FROM scratch
+# Only the binary is copied. scratch has no shell and no users file, so a numeric
+# non-root user id is used.
+COPY --from=build-stage /usr/src/app/server /server
+USER 10001
+ENV PORT=8080
+# CORS: accept requests from the page served on http://localhost:5000
+ENV REQUEST_ORIGIN=http://localhost:5000
+EXPOSE 8080
+ENTRYPOINT ["/server"]

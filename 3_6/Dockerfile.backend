@@ -1,0 +1,17 @@
+# Exercise 3.6: same golang base; build and clean the Go caches in one layer.
+FROM golang:1.16
+
+WORKDIR /usr/src/app
+COPY code/example-backend .
+
+RUN go build \
+    && go clean -cache -modcache \
+    && find . -mindepth 1 ! -name server -exec rm -rf {} + \
+    && useradd -m appuser && chown -R appuser:appuser /usr/src/app
+
+USER appuser
+ENV PORT=8080
+# CORS: accept requests from the page served on http://localhost:5000
+ENV REQUEST_ORIGIN=http://localhost:5000
+EXPOSE 8080
+CMD ["./server"]
