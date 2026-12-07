@@ -1,0 +1,63 @@
+digraph K8s {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, compound=true, nodesep=0.35, ranksep=0.7, label="Exercise 3.11: a Kubernetes cluster with three host machines running two applications (a blog and a game server)", labelloc=t, fontsize=16];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#ffffff"];
+  edge  [fontname="Helvetica", fontsize=10];
+
+  me [label="My own computer\nkubectl apply -f blog.yaml game.yaml", fillcolor="#fff2cc"];
+  user [label="Internet user\nHTTP GET https://blog.example.com", shape=ellipse, fillcolor="#e2f0d9"];
+  player [label="Game player\n(internet)", shape=ellipse, fillcolor="#e2f0d9"];
+
+  subgraph cluster_k8s {
+    label="Cluster (Kubernetes)"; style="rounded,dashed"; color="#1f4e79"; fontsize=14; fontcolor="#1f4e79";
+
+    subgraph cluster_host1 {
+      label="Host machine 1: control plane node"; style="rounded,filled"; fillcolor="#deebf7"; color="#1f4e79";
+      api [label="API server"];
+      sched [label="Scheduler"];
+      etcd [label="etcd\n(cluster state)", shape=cylinder];
+      ingress [label="Ingress controller\n(routes HTTP by host name)", fillcolor="#fbe5d6"];
+    }
+
+    subgraph cluster_host2 {
+      label="Host machine 2: worker node"; style="rounded,filled"; fillcolor="#e7f1e1"; color="#38761d";
+      kubelet2 [label="kubelet + kube-proxy", fillcolor="#f2f2f2"];
+      subgraph cluster_pod_blog1 { label="Pod: blog (replica 1)"; style="rounded,filled"; fillcolor="#ffffff"; color="#38761d";
+        blog1 [label="Container: blog web server"]; }
+      subgraph cluster_pod_game1 { label="Pod: game server (replica 1)"; style="rounded,filled"; fillcolor="#ffffff"; color="#38761d";
+        game1 [label="Container: game server"]; }
+    }
+
+    subgraph cluster_host3 {
+      label="Host machine 3: worker node"; style="rounded,filled"; fillcolor="#e7f1e1"; color="#38761d";
+      kubelet3 [label="kubelet + kube-proxy", fillcolor="#f2f2f2"];
+      subgraph cluster_pod_blog2 { label="Pod: blog (replica 2)"; style="rounded,filled"; fillcolor="#ffffff"; color="#38761d";
+        blog2 [label="Container: blog web server"]; }
+      subgraph cluster_pod_db { label="Pod: blog database"; style="rounded,filled"; fillcolor="#ffffff"; color="#38761d";
+        db [label="Container: PostgreSQL"]; }
+      vol [label="Volume (PersistentVolume)\nblog database files", shape=cylinder, fillcolor="#fff2cc"];
+    }
+
+    svcblog [label="Service: blog-svc\n(ClusterIP, load balances\nthe two blog Pods)", shape=hexagon, fillcolor="#fbe5d6"];
+    svcgame [label="Service: game-svc\n(NodePort / LoadBalancer)", shape=hexagon, fillcolor="#fbe5d6"];
+    svcdb [label="Service: blog-db-svc", shape=hexagon, fillcolor="#fbe5d6"];
+  }
+
+  auth [label="External API outside the cluster:\nplayer login service", shape=component, fillcolor="#f2f2f2"];
+
+  me -> api [label="1. kubectl sends the\ndeployment instructions", color="#bf9000", fontcolor="#bf9000"];
+  api -> etcd [dir=both, arrowsize=0.6];
+  api -> sched [arrowsize=0.6];
+  api -> kubelet2 [label="start Pods", style=dashed];
+  api -> kubelet3 [label="start Pods", style=dashed];
+
+  user -> ingress [label="2. HTTP request", color="#38761d", fontcolor="#38761d"];
+  ingress -> svcblog [color="#38761d"];
+  svcblog -> blog1 [color="#38761d"];
+  svcblog -> blog2 [color="#38761d"];
+  blog1 -> svcdb; blog2 -> svcdb; svcdb -> db;
+  db -> vol [label="mounted", arrowhead=none];
+
+  player -> svcgame [label="game traffic", color="#7030a0", fontcolor="#7030a0"];
+  svcgame -> game1 [color="#7030a0"];
+  game1 -> auth [label="checks login", style=dashed];
+}
